@@ -1,4 +1,4 @@
-# @vingitonga/elysia-winston-logger
+# @vingitonga-oss/elysia-winston-logger
 
 A flexible, beautifully formatted Winston logging plugin for ElysiaJS applications
 
@@ -9,13 +9,13 @@ This package provides a ready-to-use logger with gorgeous console formatting (po
 Since Elysia is built for Bun, the recommended way to install is via Bun:
 
 ```bash
-bun add @vingitonga/elysia-winston-logger
+bun add @vingitonga-oss/elysia-winston-logger
 ```
 
 You can also use npm, pnpm, or yarn:
 
 ```bash
-npm install @vingitonga/elysia-winston-logger
+npm install @vingitonga-oss/elysia-winston-logger
 ```
 
 # Usage
@@ -26,7 +26,7 @@ Out of the box, the plugin provides a beautifully formatted console logger that 
 
 ```ts
 import { Elysia } from "elysia";
-import { winstonLogger } from "@vingitonga/elysia-winston-logger";
+import { winstonLogger } from "@vingitonga-oss/elysia-winston-logger";
 
 const app = new Elysia()
   // 1. Register the plugin
@@ -56,7 +56,10 @@ You can customize the log level and format, or even pass in your own completely 
 ```ts
 import { Elysia } from "elysia";
 import { createLogger, transports } from "winston";
-import { winstonLogger, LogFormat } from "@vingitonga/elysia-winston-logger";
+import {
+  winstonLogger,
+  LogFormat,
+} from "@vingitonga-oss/elysia-winston-logger";
 
 // Option A: Tweak the built-in logger's settings
 const app1 = new Elysia().use(
@@ -88,7 +91,10 @@ Pass the transport via the `transports` option — logs go to the console and th
 
 ```ts
 import { Elysia } from "elysia";
-import { DbTransport, winstonLogger } from "@vingitonga/elysia-winston-logger";
+import {
+  DbTransport,
+  winstonLogger,
+} from "@vingitonga-oss/elysia-winston-logger";
 import { apiLogs } from "~/api-logs/db/api-log.schema";
 import { db } from "~/config/db";
 
@@ -112,7 +118,7 @@ const app = new Elysia().use(
 
 ```ts
 import { createLogger, transports } from "winston";
-import { DbTransport } from "@vingitonga/elysia-winston-logger";
+import { DbTransport } from "@vingitonga-oss/elysia-winston-logger";
 
 const logger = createLogger({
   level: "info",
@@ -177,7 +183,7 @@ app.post("/users", ({ log, body }) => {
 The raw Winston instance used by the plugin under the hood. Exported in case you need to use the exact same logger instance outside of the Elysia request lifecycle (e.g., in background jobs, database connection files, or setup scripts).
 
 ```ts
-import { defaultLogger } from "@vingitonga/elysia-winston-logger";
+import { defaultLogger } from "@vingitonga-oss/elysia-winston-logger";
 
 defaultLogger.info("Database connected successfully!");
 ```
