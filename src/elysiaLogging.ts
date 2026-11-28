@@ -5,6 +5,26 @@ import { Log } from './log'
 import type { IPHeaders, Logger, LogObject, RequestLoggerOptions } from './logger-types'
 
 /**
+ * The Elysia instance returned by this plugin.
+ *
+ * Elysia's class generic parameters changed between 1.x and 2.x, so the return
+ * type is expressed as the consumer's `Elysia` instance with only the context
+ * properties this plugin adds (`ip` and `log`). This keeps the generated
+ * declaration valid regardless of which Elysia major version is installed,
+ * while still letting `.use()` infer the injected context on route handlers.
+ */
+export type ElysiaLoggerPlugin = Elysia & {
+	'~Singleton': {
+		decorator: {}
+		store: {}
+		derive: {
+			readonly ip: string | undefined
+			readonly log: Logger
+		}
+	}
+}
+
+/**
  * List of IP headers to check in order of priority.
  *
  * @remarks
@@ -27,6 +47,21 @@ export const headersToCheck: IPHeaders[] = [
 ]
 
 /**
+ * Per-request data shared between the lifecycle hooks registered by this plugin.
+ *
+ * Elysia's `store` is app-wide state rather than request-scoped, and in Elysia 2
+ * it is only populated when state is explicitly registered. A `WeakMap` keyed by
+ * the incoming `Request` keeps the timestamp and error isolated to a single
+ * request and works identically across Elysia 1.x and 2.x.
+ */
+type RequestLogState = {
+	requestStart?: bigint
+	error?: unknown
+}
+
+const requestLogState = new WeakMap<Request, RequestLogState>()
+
+/**
  * Creates a middleware function that logs incoming requests and outgoing responses.
  *
  * @param logger - The logger object to use for logging. Defaults to console.
@@ -39,7 +74,7 @@ export const headersToCheck: IPHeaders[] = [
  *
  * @returns A middleware function that logs incoming requests and outgoing responses.
  */
-export function ElysiaLogging(logger: Logger = console, options: RequestLoggerOptions = {}) {
+export function ElysiaLogging(logger: Logger = console, options: RequestLoggerOptions = {}): ElysiaLoggerPlugin {
 	const { level = 'info', format = 'json', skip = undefined, includeHeaders = ['x-forwarded-for', 'authorization'], ipHeaders = headersToCheck } = options
 
 	if (typeof format === 'string' && getFormattingMethodName(format) in Log.prototype === false) {
@@ -47,32 +82,33 @@ export function ElysiaLogging(logger: Logger = console, options: RequestLoggerOp
 	}
 
 	return new Elysia({ name: 'logger' })
-		.derive({ as: 'global' }, ({ request, server }) => {
+		.derive(({ request, server }) => {
 			const clientIP = server ? (getIP(request.headers, ipHeaders) ?? server.requestIP(request)?.address ?? undefined) : undefined
 			return { ip: clientIP }
 		})
-		.derive({ as: 'global' }, () => ({
+		.derive(() => ({
 			log: logger,
 		}))
-		.onError(({ store, error }) => {
-			;(store as { error?: unknown }).error = error
+		.onError(({ request, error }) => {
+			requestLogState.set(request, { ...requestLogState.get(request), error })
 		})
-		.onRequest(({ store }) => {
-			;(store as { requestStart?: bigint }).requestStart = process.hrtime.bigint()
-		})
-		.onAfterHandle(({ store }) => {
-			;(store as { responseSize?: unknown }).responseSize = undefined
+		.onRequest(({ request }) => {
+			requestLogState.set(request, { ...requestLogState.get(request), requestStart: process.hrtime.bigint() })
 		})
 		.onAfterResponse((ctx) => {
 			if (skip && typeof skip === 'function' && skip(ctx)) {
 				return
 			}
 
-			let duration: number = 0
+			const state = requestLogState.get(ctx.request)
 
-			if ((ctx.store as { requestStart?: bigint }).requestStart !== undefined && typeof (ctx.store as { requestStart?: bigint }).requestStart === 'bigint') {
-				duration = Number(process.hrtime.bigint() - (ctx.store as { requestStart: bigint }).requestStart)
-			}
+			const duration = state?.requestStart !== undefined ? Number(process.hrtime.bigint() - state.requestStart) : 0
+
+			// Elysia 1.x writes the resolved status back to `set.status` during the
+			// response mapping, so it is always populated by the time this hook runs.
+			// Elysia 2.x leaves it `undefined` for the common 200 fast-path, so fall
+			// back to 200 to preserve the same logging output across both versions.
+			const statusCode = ctx.set.status ?? 200
 
 			const logObject: Log = new Log({
 				request: {
@@ -84,13 +120,13 @@ export function ElysiaLogging(logger: Logger = console, options: RequestLoggerOp
 					},
 				},
 				response: {
-					status_code: ctx.set.status,
+					status_code: statusCode,
 					time: duration,
 				},
 			})
 
-			if ((ctx.store as { error?: string | Error | object }).error !== undefined) {
-				logObject.error = (ctx.store as { error: string | Error | object }).error
+			if (state?.error !== undefined) {
+				logObject.error = state.error as string | Error | object
 			}
 
 			// Add request ID if it exists
@@ -123,5 +159,5 @@ export function ElysiaLogging(logger: Logger = console, options: RequestLoggerOp
 			// This invokes, e.g. `logger.info(logOutput)` for any given level
 			logger[level as keyof typeof logger](logOutput)
 		})
-		.as('global')
+		.as('global') as unknown as ElysiaLoggerPlugin
 }

@@ -23,7 +23,7 @@
 		"version:patch": "bun pm version patch",
 		"version:minor": "bun pm version minor",
 		"version:major": "bun pm version major",
-		"build": "rm -rf dist && bun build ./src/index.ts --outdir ./dist --target node && tsc",
+		"build": "rm -rf dist && bun build ./src/index.ts --outdir ./dist --target node --external elysia --external winston --external winston-transport --external date-fns --external date-fns-tz && tsc",
 		"prepublishOnly": "bun run build",
 		"format": "biome format --write .",
 		"lint": "biome lint --write ."
@@ -31,12 +31,12 @@
 	"devDependencies": {
 		"@biomejs/biome": "2.5.3",
 		"@types/bun": "latest",
-		"elysia": "^1.4.29",
+		"elysia": "^2.0.0-rc.4",
 		"typescript": "^5",
 		"winston": "^3.19.0"
 	},
 	"peerDependencies": {
-		"elysia": ">=1.4.0",
+		"elysia": ">=1.4.0 <3",
 		"winston": ">=3.0.0"
 	},
 	"dependencies": {
